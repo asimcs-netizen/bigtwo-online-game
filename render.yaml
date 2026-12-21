@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: bigtwo-online-game
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "8768"

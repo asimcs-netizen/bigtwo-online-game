@@ -9,11 +9,15 @@ import argparse
 import itertools
 import json
 import random
+import re
 import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+ASSETS_ICONS_DIR = Path(__file__).resolve().parent / "assets" / "icons"
 
 # ==========================================
 # 1. 撲克牌規則引擎模組 (Rules Engine)
@@ -55,7 +59,7 @@ VALID_STRAIGHT_PATTERNS = [
 ]
 
 # ==========================================
-# 超級英雄角色與爆笑台詞庫
+# 超級英雄與爆笑橘貓角色台詞庫（對應 assets/icons/*.webp）
 # ==========================================
 
 HERO_ROSTER = {
@@ -101,62 +105,6 @@ HERO_ROSTER = {
             "win": ["🏆 女神降臨，全場臣服！承讓囉～"],
         },
     },
-    "spider": {
-        "id": "spider",
-        "name": "蜘蛛小子彼得",
-        "title": "友善鄰居牌友",
-        "color": "#f43f5e",
-        "quotes": {
-            "play_normal": ["咻咻！蜘蛛絲黏住桌面啦！🕸️", "能力越大，出的牌就越大！", "鄰居好牌友來壓牌囉！"],
-            "play_combo": ["蜘蛛擺盪五連拍！帥吧！", "這手牌連東尼先生看了都說讚！"],
-            "play_big": ["蜘蛛感應大爆發！！王牌轟炸！🕷️", "哇喔！抽到超大老二啦！"],
-            "pass": ["糟糕，外送披薩快冷掉了，先 Pass！🍕", "盪去旁邊躲一下，我過！"],
-            "alert": ["🚨 蜘蛛感應狂響——我快贏啦！"],
-            "win": ["🏆 耶！今晚梅嬸的房租跟披薩錢都有著落啦！"],
-        },
-    },
-    "iron": {
-        "id": "iron",
-        "name": "鋼鐵富豪東尼",
-        "title": "億萬天才牌霸",
-        "color": "#f59e0b",
-        "quotes": {
-            "play_normal": ["賈維斯計算完畢：這張穩壓！🤖", "奈米裝甲自動出牌！", "精準打擊！"],
-            "play_combo": ["方舟反應爐全功率輸出・五張連發！", "史塔克工業最新研發牌型！"],
-            "play_big": ["質子加農砲發射！！愛你三千遍但牌照炸！💥", "天才、富豪、還有手上的大老二！"],
-            "pass": ["裝甲充電中... 暫時 Pass 一下。🔋", "賈維斯建議保留實力，過牌！"],
-            "alert": ["🚨 抬頭顯示器鎖定勝局，準備收尾！"],
-            "win": ["🏆 我就是鋼鐵牌王！全場掌聲鼓勵！"],
-        },
-    },
-    "deadpool": {
-        "id": "deadpool",
-        "name": "死侍嘴砲韋德",
-        "title": "打破第四面牆",
-        "color": "#dc2626",
-        "quotes": {
-            "play_normal": ["嘿螢幕前的你！別一直偷瞄我的牌！😜", "配著墨西哥捲餅出牌最對味！🌮", "驚喜嗎？壓你一頭！"],
-            "play_combo": ["編劇偷偷塞給我的豪華五張牌！", "五張連發！特效組記得加火光啊！"],
-            "play_big": ["導演出預算啦！！滿天特效炸彈來囉！💣", "大老二砸臉！這畫面太美我不敢看～"],
-            "pass": ["這手牌爛到連編劇都想哭，Pass 啦！🙈", "我去旁邊補個妝，你們先打！"],
-            "alert": ["🚨 嘿嘿只剩最後幾張，主角光環發威啦！"],
-            "win": ["🏆 主角光環就是這麼不講道理～啾咪！😘"],
-        },
-    },
-    "joker": {
-        "id": "joker",
-        "name": "小丑狂笑傑克",
-        "title": "混沌魔術師",
-        "color": "#a855f7",
-        "quotes": {
-            "play_normal": ["Why so serious? 來點刺激的吧哈哈哈！🃏", "魔術時間！看這張牌多美～", "猜猜我手裡還藏了什麼？"],
-            "play_combo": ["瘋狂馬戲團五張大匯演！🎪", "哈哈哈！這手牌夠讓大家驚喜吧！"],
-            "play_big": ["驚喜箱打開——是超級大炸彈！！🎆", "王牌老二登場！全場一起狂笑吧！"],
-            "pass": ["魔術師偶爾也要賣個破綻～Pass！🎩", "先看你們表演，嘻嘻嘻..."],
-            "alert": ["🚨 倒數計時開始囉，哈哈哈哈！"],
-            "win": ["🏆 整張賭桌都是我的舞台！太好玩啦！"],
-        },
-    },
     "flash": {
         "id": "flash",
         "name": "閃電快手巴里",
@@ -169,6 +117,146 @@ HERO_ROSTER = {
             "pass": ["跑太快衝過頭了，先 Pass 一圈！🏃", "喝口能量飲休息一回合，Pass！"],
             "alert": ["🚨 終點線就在眼前，神速衝刺！"],
             "win": ["🏆 你們還在整牌，我已經衝過終點線啦！"],
+        },
+    },
+    "archer": {
+        "id": "archer",
+        "name": "綠箭神射手",
+        "title": "百步穿楊牌俠",
+        "color": "#22c55e",
+        "quotes": {
+            "play_normal": ["正中紅心！這張剛剛好壓你！🏹", "狙擊鎖定，絕不失手！", "看箭！穩穩收下牌權！"],
+            "play_combo": ["連珠五箭齊發！！🎯", "森林遊俠的完美五連擊！"],
+            "play_big": ["爆裂箭發射！！炸翻整張牌桌！💥", "王牌穿雲箭，全場給我讓路！"],
+            "pass": ["先拉弓瞄準下一輪，這手 Pass。", "省支箭留給大傢伙，我過！"],
+            "alert": ["🚨 最後一箭已上弦，準備收尾！"],
+            "win": ["🏆 百發百中，這局分數我全部射下來囉！"],
+        },
+    },
+    "knight": {
+        "id": "knight",
+        "name": "鐵甲聖盾騎",
+        "title": "不屈銅牆鐵壁",
+        "color": "#60a5fa",
+        "quotes": {
+            "play_normal": ["堅如磐石！你休想過我這關！🛡️", "騎士精神：堂堂正正壓過你！", "舉盾迎擊！"],
+            "play_combo": ["重裝騎兵五連衝鋒！！⚔️", "銅牆鐵壁牌陣登場！"],
+            "play_big": ["聖盾重擊！！大老二鎮守城門！💥", "鐵壁反攻，通通給我坐好！"],
+            "pass": ["舉盾防禦，這回合先觀望！", "騎士懂得蓄力，先 Pass！"],
+            "alert": ["🚨 騎士衝鋒號響起，終局將至！"],
+            "win": ["🏆 榮耀歸於騎士團！這局完美守勝！"],
+        },
+    },
+    "mage": {
+        "id": "mage",
+        "name": "奧術大法師",
+        "title": "預言算牌宗師",
+        "color": "#a855f7",
+        "quotes": {
+            "play_normal": ["水晶球早就預見我會出這張！🔮", "奧術秘法・精準壓制！", "這就是魔法的力量～"],
+            "play_combo": ["五重元素法陣展開！！✨", "大法師的華麗五張詠唱！"],
+            "play_big": ["禁咒發動！！天雷地火轟炸桌面！⚡", "老二魔杖一揮，全場靜默！"],
+            "pass": ["魔力回充中... 先 Pass 一回合。", "這手不值得浪費魔力，過！"],
+            "alert": ["🚨 終極詠唱完成，下一回合結束戰鬥！"],
+            "win": ["🏆 算牌如算命，一切都在法師的預言之中！"],
+        },
+    },
+    "paladin": {
+        "id": "paladin",
+        "name": "聖光大天使",
+        "title": "天界降臨戰神",
+        "color": "#facc15",
+        "quotes": {
+            "play_normal": ["聖光裁決！這張由天界批准！👼", "羽翼展開，壓制全場！", "光明正大的一手牌！"],
+            "play_combo": ["天界審判・五張聖光連擊！✨", "天使降臨的完美牌組！"],
+            "play_big": ["聖光大爆炸！！淨化整張賭桌！🌟", "天界王牌老二降臨！"],
+            "pass": ["慈悲為懷，這回合先讓你過！", "收起羽翼歇息片刻，Pass！"],
+            "alert": ["🚨 聖光已照耀終點線，勝利在望！"],
+            "win": ["🏆 聖光庇佑！這局勝利歸於光明！"],
+        },
+    },
+    "cat_garen": {
+        "id": "cat_garen",
+        "name": "橘貓蓋倫",
+        "title": "德瑪西亞巨劍喵",
+        "color": "#f59e0b",
+        "quotes": {
+            "play_normal": ["喵瑪西亞！！這張大牌送你！🐱⚔️", "本喵舉劍壓場，誰敢不服！", "罐罐拿來，牌先放下！"],
+            "play_combo": ["橘貓大風車・五張轉轉轉！🌪️", "德瑪西亞喵星五連斬！"],
+            "play_big": ["正義喵劍從天而降！！大老二劈下去！💥", "本喵開大啦！全場交出小魚乾！"],
+            "pass": ["先蹲草叢喘口氣，這手 Pass 喵～", "本喵先舔一下毛，你們繼續！"],
+            "alert": ["🚨 喵嗚！只剩最後兩張，罐罐是我的啦！"],
+            "win": ["🏆 喵瑪西亞萬歲！！今晚加餐十個罐罐！"],
+        },
+    },
+    "cat_lee_sin": {
+        "id": "cat_lee_sin",
+        "name": "橘貓李星",
+        "title": "氣功盲僧飛踢喵",
+        "color": "#ea580c",
+        "quotes": {
+            "play_normal": ["一庫喵！閉著眼睛都能壓你！🥋", "雙爪聚氣，精準出牌！", "聽聲辨牌，輕鬆拿捏！"],
+            "play_combo": ["神龍擺尾五連踢！！🔥", "氣功橘貓的五張必殺技！"],
+            "play_big": ["一庫！！神龍擺尾把整桌踢飛！💥", "氣功大老二，接我一記肉球掌！"],
+            "pass": ["打坐冥想中... 這手先 Pass 喵。", "心靜自然贏，先讓你們打！"],
+            "alert": ["🚨 氣功已達顛峰，準備一腳收尾！"],
+            "win": ["🏆 盲打照樣第一名！肉球無敵喵！"],
+        },
+    },
+    "cat_teemo": {
+        "id": "cat_teemo",
+        "name": "橘貓提摩",
+        "title": "毒蘑菇吹箭喵",
+        "color": "#84cc16",
+        "quotes": {
+            "play_normal": ["提摩隊長前來壓牌！噗咻！🍄", "小心桌面有本喵埋的蘑菇喔～", "嘻嘻，剛好大你一點點！"],
+            "play_combo": ["蘑菇地雷陣・五張連爆！🍄💥", "斥候橘貓的偷襲五連發！"],
+            "play_big": ["超級毒蘑菇炸彈！！全場中招啦！💣", "吹箭老二命中！哈哈哈哈！"],
+            "pass": ["原地隱身術～你們看不到我，Pass！", "躲草叢種個蘑菇先，過牌！"],
+            "alert": ["🚨 隊長要衝線啦！誰踩到蘑菇就完了！"],
+            "win": ["🏆 提摩隊長大獲全勝！笑到最後才是贏家喵！"],
+        },
+    },
+    "cat_royal_knight": {
+        "id": "cat_royal_knight",
+        "name": "皇家騎士貓",
+        "title": "閃亮大眼守衛喵",
+        "color": "#38bdf8",
+        "quotes": {
+            "play_normal": ["拜託讓我過嘛～（默默壓你一張）🥺✨", "皇家小貓出擊！閃亮亮！", "用可愛征服這張牌桌！"],
+            "play_combo": ["皇家閃亮五張連擊！！✨🐾", "本喵認真起來可是很可怕的！"],
+            "play_big": ["水汪汪大眼暴擊！！王牌老二登場！💥", "皇家聖劍發光啦！通通投降！"],
+            "pass": ["嗚嗚這手太大了，小貓先 Pass～🥺", "乖乖坐好等下一輪喵！"],
+            "alert": ["🚨 眼睛發亮了！本喵要贏啦！"],
+            "win": ["🏆 可愛就是正義！謝謝各位讓本喵贏走分數～"],
+        },
+    },
+    "cat_monk": {
+        "id": "cat_monk",
+        "name": "功夫武僧貓",
+        "title": "如來神掌橘貓",
+        "color": "#fb923c",
+        "quotes": {
+            "play_normal": ["阿彌陀佛，施主這張牌我收下了！🙏", "肉球神掌・輕輕壓過！", "施主別急，看本喵出招！"],
+            "play_combo": ["十八銅貓陣・五張連發！✨", "功夫橘貓的圓滿五連掌！"],
+            "play_big": ["如來肉球神掌！！轟炸全場！💥", "金剛大老二護體，誰能撼動！"],
+            "pass": ["善哉善哉，這回合讓予施主～", "運氣調息，先 Pass 一手！"],
+            "alert": ["🚨 功德圓滿在即，只差最後一手！"],
+            "win": ["🏆 善哉！承讓各位施主，分數化緣成功！"],
+        },
+    },
+    "cat_scout_ranger": {
+        "id": "cat_scout_ranger",
+        "name": "斥候巡林貓",
+        "title": "偵查算牌小橘貓",
+        "color": "#10b981",
+        "quotes": {
+            "play_normal": ["望遠鏡看穿你的手牌啦！🔭", "本喵情報顯示：這張穩壓！", "輕裝上陣，輕鬆出牌！"],
+            "play_combo": ["森林奇襲・五張大豐收！🎒", "巡林小隊完美五連擊！"],
+            "play_big": ["空投王牌補給！！大老二轟炸！💥", "情報全對！這手直接封門！"],
+            "pass": ["先記個筆記，這手暫時 Pass！", "風向不對，先撤退觀察一下喵！"],
+            "alert": ["🚨 偵查完畢！本喵準備直接衝終點！"],
+            "win": ["🏆 情報戰大勝！本喵的算牌筆記從不出錯！"],
         },
     },
 }
@@ -1386,7 +1474,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🃏</text></svg>">
+    <link rel="icon" type="image/webp" href="/assets/icons/superman.webp">
     <title>台灣大老二：超級英雄爆笑對決 (Superhero Big Two)</title>
     <style>
         :root {
@@ -2361,6 +2449,21 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             .lbl-short { display: inline; }
             .lbl-full { display: none; }
 
+            /* 手機預設收合「提示／重選／排序與牌型說明」區塊，點 🛠️ 才展開 */
+            .assist-toolbar {
+                display: none;
+                margin-top: 4px;
+                margin-bottom: 0;
+            }
+            .player-dashboard.assist-open .assist-toolbar {
+                display: flex;
+            }
+            #btn-toggle-assist.active {
+                background: rgba(251, 191, 36, 0.25);
+                border-color: #fde047;
+                color: #fde047;
+            }
+
             /* 核心區與底部次要／離開區排序 */
             .battle-main-stage { order: 1; }
             .secondary-panel {
@@ -2410,8 +2513,8 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 display: none;
             }
             .game-panel[data-status="waiting"] .my-hand-area {
-                min-height: 44px;
-                padding: 8px;
+                min-height: 40px;
+                padding: 6px;
             }
 
             .room-pill {
@@ -2419,9 +2522,9 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 padding: 4px 9px;
             }
             .owner-banner {
-                padding: 3px 10px;
-                font-size: 0.76rem;
-                gap: 6px;
+                padding: 3px 9px;
+                font-size: 0.74rem;
+                gap: 5px;
                 max-width: 100%;
             }
             .owner-mini-avatar {
@@ -2429,12 +2532,12 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 height: 20px;
             }
             .hand-type-chip {
-                font-size: 0.7rem;
-                padding: 1px 7px;
+                font-size: 0.68rem;
+                padding: 1px 6px;
             }
             .combo-preview-badge {
-                font-size: 0.72rem;
-                padding: 3px 8px;
+                font-size: 0.7rem;
+                padding: 3px 7px;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -2444,12 +2547,12 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 padding: 2px 8px;
             }
             .flying-cards-row .card {
-                width: 44px;
-                height: 64px;
-                padding: 2px 4px;
+                width: 40px;
+                height: 58px;
+                padding: 2px 3px;
             }
-            .flying-cards-row .card-corner { font-size: 0.72rem; }
-            .flying-cards-row .card-center-art { font-size: 1.1rem; }
+            .flying-cards-row .card-corner { font-size: 0.68rem; }
+            .flying-cards-row .card-center-art { font-size: 1rem; }
             .comic-burst {
                 font-size: 1.15rem;
                 padding: 9px 16px;
@@ -2471,7 +2574,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
         }
 
         /* ==========================================
-           手機直向模式（Portrait · 雙排手牌 · 單屏核心對戰）
+           手機直向模式（Portrait · 出牌/過牌置於手牌上方 · 小尺寸雙排手牌）
            ========================================== */
         @media (max-width: 780px) and (orientation: portrait) {
             body {
@@ -2481,128 +2584,151 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 gap: 6px;
             }
             .game-panel {
-                padding: 8px;
+                padding: 7px;
                 border-radius: 14px;
                 gap: 0;
             }
             .battle-main-stage {
                 display: flex;
                 flex-direction: column;
-                gap: 6px;
+                gap: 5px;
             }
             .casino-arena {
                 display: flex;
                 flex-direction: column;
-                gap: 6px;
-                padding: 7px;
+                gap: 5px;
+                padding: 6px;
                 min-height: auto;
                 border-width: 3px;
-                border-radius: 16px;
+                border-radius: 15px;
             }
             .mobile-opponents-bar {
                 display: grid;
                 grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 5px;
+                gap: 4px;
                 width: 100%;
             }
             .desktop-stage {
-                min-height: 146px;
-                padding: 22px 8px 8px;
-                gap: 6px;
-                border-radius: 14px;
+                min-height: 118px;
+                padding: 19px 6px 6px;
+                gap: 4px;
+                border-radius: 12px;
                 width: 100%;
             }
             .table-cards {
-                min-height: 78px;
-                gap: 4px;
+                min-height: 64px;
+                gap: 3px;
                 flex-wrap: nowrap;
                 width: 100%;
             }
             .table-cards .card {
-                width: min(54px, calc((100% - 16px) / 5));
+                width: min(44px, calc((100% - 14px) / 5));
                 height: auto;
-                aspect-ratio: 66 / 98;
-                padding: 3px 4px;
-                border-radius: 7px;
+                aspect-ratio: 62 / 88;
+                padding: 2px 3px;
+                border-radius: 6px;
             }
-            .table-cards .card-corner { font-size: 0.8rem; }
-            .table-cards .card-center-art { font-size: 1.3rem; }
-            .table-cards .card-boss-tag { font-size: 0.5rem; padding: 1px 2px; top: 2px; right: 2px; }
+            .table-cards .card-corner { font-size: 0.72rem; }
+            .table-cards .card-center-art { font-size: 1.08rem; }
+            .table-cards .card-boss-tag { font-size: 0.44rem; padding: 0 2px; top: 1px; right: 1px; }
 
+            /* 直向操控區：本尊狀態 → 出牌/過牌主按鈕（在手牌上方）→ 精巧雙排手牌 */
             .player-dashboard {
                 margin-top: 0;
-                padding: 7px;
+                padding: 6px;
                 border-radius: 14px;
-            }
-            .dashboard-controls-group {
                 display: flex;
                 flex-direction: column;
                 gap: 5px;
-                margin-bottom: 5px;
+            }
+            .dashboard-controls-group {
+                order: 1;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                margin-bottom: 0;
             }
             .assist-toolbar {
-                margin-bottom: 0;
                 gap: 5px;
-                flex-wrap: nowrap;
+                flex-direction: column;
+                align-items: stretch;
+                background: rgba(2, 6, 23, 0.45);
+                padding: 5px 6px;
+                border-radius: 9px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
             }
             .assist-toolbar .assist-left {
-                flex: 1;
-                min-width: 0;
+                width: 100%;
+            }
+            .assist-toolbar .combo-preview-badge {
+                display: block;
+                width: 100%;
+                text-align: center;
             }
             .assist-toolbar .assist-right {
-                display: flex;
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
                 gap: 4px;
-                flex-shrink: 0;
             }
             .assist-toolbar .btn-sm {
-                padding: 5px 7px;
+                padding: 5px 4px;
                 font-size: 0.72rem;
+                justify-content: center;
             }
 
-            /* 直向雙排手牌（最多 7 張/排，13 張穩定 7+6 兩排） */
+            /* 出牌／過牌置於手牌上方，點擊超順手 */
+            .actions-bar {
+                order: 2;
+                margin-top: 0;
+                gap: 6px;
+                flex-wrap: nowrap;
+            }
+            .actions-bar .btn {
+                padding: 8px 10px;
+                font-size: 0.88rem;
+                justify-content: center;
+                border-radius: 9px;
+            }
+            #btn-play { flex: 1.35; }
+            #btn-pass { flex: 1; }
+            #btn-start, #btn-rematch-main { flex: 1; }
+            #btn-toggle-assist {
+                flex: 0 0 auto;
+                padding: 8px 9px;
+                font-size: 0.78rem;
+            }
+
+            /* 直向小尺寸雙排手牌（最多 7 張/排，13 張穩排 7+6） */
             .my-hand-area {
+                order: 3;
                 display: flex;
                 flex-wrap: wrap;
                 justify-content: center;
                 align-items: flex-end;
-                row-gap: 6px;
+                row-gap: 5px;
                 column-gap: 3px;
-                min-height: 146px;
-                padding: 15px 4px 6px;
+                min-height: 126px;
+                padding: 12px 3px 5px;
                 border-radius: 10px;
             }
             .my-hand-area .card {
-                width: min(50px, calc((100% - 18px) / 7));
+                width: min(42px, calc((100% - 18px) / 7));
                 height: auto;
-                aspect-ratio: 66 / 98;
-                padding: 3px 4px;
-                border-radius: 7px;
+                aspect-ratio: 62 / 88;
+                padding: 2px 3px;
+                border-radius: 6px;
             }
-            .my-hand-area .card-corner { font-size: 0.78rem; }
-            .my-hand-area .card-center-art { font-size: 1.2rem; }
-            .my-hand-area .card-boss-tag { font-size: 0.48rem; padding: 1px 2px; top: 2px; right: 2px; }
+            .my-hand-area .card-corner { font-size: 0.72rem; }
+            .my-hand-area .card-center-art { font-size: 1.05rem; }
+            .my-hand-area .card-boss-tag { font-size: 0.44rem; padding: 0 2px; top: 1px; right: 1px; }
             .my-hand-area .card.selected {
-                transform: translateY(-12px) scale(1.04);
+                transform: translateY(-10px) scale(1.04);
                 z-index: 12;
             }
-
-            .actions-bar {
-                margin-top: 7px;
-                gap: 8px;
-                flex-wrap: nowrap;
-            }
-            .actions-bar .btn {
-                padding: 10px 12px;
-                font-size: 0.92rem;
-                justify-content: center;
-            }
-            #btn-play { flex: 1.3; }
-            #btn-pass { flex: 1; }
-            #btn-start, #btn-rematch-main { flex: 1; }
         }
 
         /* ==========================================
-           手機橫向模式（Landscape · 三欄上舞台＋單排全寬手牌）
+           手機橫向模式（Landscape · 三欄上舞台＋小尺寸單排全寬手牌）
            ========================================== */
         @media (max-height: 520px) and (orientation: landscape) {
             body {
@@ -2618,13 +2744,13 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             }
             .battle-main-stage {
                 display: grid;
-                grid-template-columns: 138px 1fr 158px;
+                grid-template-columns: 136px 1fr 154px;
                 grid-template-rows: auto auto auto;
                 grid-template-areas:
                     "opponents stage ctrltop"
                     "opponents stage ctrlact"
                     "hand hand hand";
-                gap: 6px;
+                gap: 5px;
                 align-items: stretch;
             }
             .casino-arena {
@@ -2635,7 +2761,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
-                gap: 5px;
+                gap: 4px;
                 background: rgba(7, 40, 18, 0.72);
                 border: 1.5px solid rgba(251, 191, 36, 0.35);
                 border-radius: 12px;
@@ -2643,8 +2769,8 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             }
             .desktop-stage {
                 grid-area: stage;
-                min-height: 138px;
-                padding: 20px 8px 6px;
+                min-height: 122px;
+                padding: 18px 8px 6px;
                 gap: 4px;
                 border-radius: 14px;
                 background: radial-gradient(ellipse at center, #1b7a3d 0%, #0d4a22 62%, #072812 100%);
@@ -2653,19 +2779,19 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 box-shadow: inset 0 0 28px rgba(0,0,0,0.55);
             }
             .table-cards {
-                min-height: 70px;
-                gap: 4px;
+                min-height: 62px;
+                gap: 3px;
                 flex-wrap: nowrap;
             }
             .table-cards .card {
-                width: 48px;
-                height: 70px;
-                padding: 3px 4px;
-                border-radius: 7px;
+                width: 42px;
+                height: 60px;
+                padding: 2px 3px;
+                border-radius: 6px;
             }
-            .table-cards .card-corner { font-size: 0.76rem; }
-            .table-cards .card-center-art { font-size: 1.2rem; }
-            .table-cards .card-boss-tag { font-size: 0.46rem; padding: 1px 2px; top: 2px; right: 2px; }
+            .table-cards .card-corner { font-size: 0.7rem; }
+            .table-cards .card-center-art { font-size: 1.05rem; }
+            .table-cards .card-boss-tag { font-size: 0.42rem; padding: 0 2px; top: 1px; right: 1px; }
 
             .player-dashboard {
                 display: contents;
@@ -2686,10 +2812,11 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 border-radius: 8px;
             }
             .mobile-my-avatar { width: 20px; height: 20px; }
-            .mobile-my-name { font-size: 0.7rem; max-width: 54px; }
+            .mobile-my-name { font-size: 0.7rem; max-width: 56px; }
             .mobile-my-score { display: none; }
 
             .assist-toolbar {
+                margin-top: 2px;
                 margin-bottom: 0;
                 flex-direction: column;
                 align-items: stretch;
@@ -2700,8 +2827,8 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 display: block;
                 width: 100%;
                 text-align: center;
-                font-size: 0.68rem;
-                padding: 2px 6px;
+                font-size: 0.66rem;
+                padding: 2px 5px;
             }
             .assist-toolbar .assist-right {
                 display: grid;
@@ -2710,7 +2837,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             }
             .assist-toolbar .btn-sm {
                 padding: 4px 2px;
-                font-size: 0.66rem;
+                font-size: 0.64rem;
                 justify-content: center;
                 white-space: nowrap;
             }
@@ -2721,7 +2848,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
-                gap: 5px;
+                gap: 4px;
                 background: rgba(15, 23, 42, 0.86);
                 border: 1px solid rgba(255, 255, 255, 0.14);
                 border-radius: 6px 6px 12px 12px;
@@ -2730,12 +2857,16 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             .actions-bar .btn {
                 width: 100%;
                 justify-content: center;
-                padding: 7px 6px;
-                font-size: 0.82rem;
+                padding: 6px 6px;
+                font-size: 0.8rem;
                 border-radius: 8px;
             }
+            #btn-toggle-assist {
+                padding: 4px 6px;
+                font-size: 0.7rem;
+            }
 
-            /* 橫向單排手牌（全寬重疊式，13 張一次排開免換行） */
+            /* 橫向小尺寸單排手牌（全寬重疊式，13 張一次排開免換行） */
             .my-hand-area {
                 grid-area: hand;
                 display: flex;
@@ -2743,8 +2874,8 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 justify-content: center;
                 align-items: flex-end;
                 gap: 0;
-                min-height: 98px;
-                padding: 16px 8px 5px;
+                min-height: 84px;
+                padding: 13px 8px 4px;
                 overflow-x: auto;
                 background: rgba(0, 0, 0, 0.35);
                 border: 1px solid rgba(255, 255, 255, 0.12);
@@ -2752,21 +2883,53 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             }
             .my-hand-area .card {
                 flex: 0 0 auto;
-                width: clamp(46px, 7vw, 58px);
-                height: clamp(68px, 10.2vw, 84px);
-                padding: 3px 5px;
-                border-radius: 8px;
+                width: clamp(40px, 6.2vw, 50px);
+                height: clamp(58px, 8.8vw, 72px);
+                padding: 2px 4px;
+                border-radius: 7px;
             }
             .my-hand-area .card + .card {
-                margin-left: clamp(-12px, -1vw, -4px);
+                margin-left: clamp(-10px, -0.8vw, -2px);
             }
-            .my-hand-area .card-corner { font-size: 0.78rem; }
-            .my-hand-area .card-center-art { font-size: 1.25rem; }
-            .my-hand-area .card-boss-tag { font-size: 0.48rem; padding: 1px 2px; top: 2px; right: 2px; }
+            .my-hand-area .card-corner { font-size: 0.72rem; }
+            .my-hand-area .card-center-art { font-size: 1.08rem; }
+            .my-hand-area .card-boss-tag { font-size: 0.44rem; padding: 0 2px; top: 1px; right: 1px; }
             .my-hand-area .card.selected {
-                transform: translateY(-14px) scale(1.05);
+                transform: translateY(-12px) scale(1.05);
                 z-index: 20;
             }
+        }
+
+        /* 頭像圖片統一自適應填滿 */
+        .hero-icon-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            padding: 2px;
+        }
+        .mobile-inline-combo {
+            display: none;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 999px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 140px;
+        }
+        .mobile-inline-combo.valid {
+            display: inline-block;
+            background: rgba(34, 197, 94, 0.25);
+            border: 1px solid #4ade80;
+            color: #86efac;
+        }
+        .mobile-inline-combo.invalid {
+            display: inline-block;
+            background: rgba(239, 68, 68, 0.25);
+            border: 1px solid #f87171;
+            color: #fca5a5;
         }
     </style>
 </head>
@@ -2841,7 +3004,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 </div>
 
                 <!-- 玩家智慧操控區 -->
-                <div class="player-dashboard">
+                <div id="player-dashboard" class="player-dashboard">
                     <div class="dashboard-controls-group">
                         <div id="mobile-my-status" class="mobile-my-status"></div>
                         <div class="assist-toolbar">
@@ -2864,6 +3027,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                         <button id="btn-play" class="btn" onclick="playSelectedCards()">🚀 出牌！</button>
                         <button id="btn-pass" class="btn btn-danger" onclick="passTurn()"><span class="lbl-full">💨 過牌 (Pass)</span><span class="lbl-short">💨 過牌</span></button>
                         <button id="btn-rematch-main" class="btn btn-green" style="display:none;" onclick="restartRoomGame()"><span class="lbl-full">🔄 原班英雄再戰一局！</span><span class="lbl-short">🔄 再來一局</span></button>
+                        <button id="btn-toggle-assist" class="btn btn-secondary btn-sm mobile-only-btn" onclick="toggleMobileAssist()" title="展開/收合提示與排序工具">🛠️ 工具</button>
                     </div>
                 </div>
             </div>
@@ -2891,7 +3055,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     <!-- 局末爆笑結算戰報彈窗 -->
     <div id="summary-modal-backdrop" class="summary-modal-backdrop">
         <div class="summary-modal">
-            <div id="summary-hero-avatar" style="width:78px; height:78px; margin:0 auto 8px; border-radius:50%; overflow:hidden; border:3px solid #fde047;"></div>
+            <div id="summary-hero-avatar" style="width:78px; height:78px; margin:0 auto 8px; border-radius:50%; overflow:hidden; border:3px solid #fde047; background:#0f172a;"></div>
             <h2 id="summary-title" style="color:#fde047; font-size:1.45rem; margin-bottom:4px;">🎉 本局勝負揭曉！</h2>
             <p id="summary-subtitle" style="color:#cbd5e1; font-size:0.9rem; margin-bottom:14px;"></p>
             <div id="summary-list" style="margin-bottom:16px;"></div>
@@ -2913,121 +3077,23 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 
 <script>
     // ==========================================
-    // 1. 精緻漫畫超級英雄 SVG 頭像庫 (零外部圖片依賴、永不破圖)
+    // 1. 高解析轉換 WebP 英雄與橘貓頭像庫（由 Google Drive icons 裁切優化）
     // ==========================================
     const HERO_CATALOG = [
-        {
-            id: 'superman', name: '超人克拉克', title: '氪星牌神', defaultNick: '超人克拉克',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <defs><linearGradient id="bgS" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
-                <rect width="100" height="100" fill="url(#bgS)"/>
-                <path d="M12 72 Q50 58 88 72 L96 100 L4 100 Z" fill="#dc2626"/>
-                <path d="M20 75 Q50 66 80 75 L86 100 L14 100 Z" fill="#2563eb"/>
-                <polygon points="50,74 63,82 57,96 43,96 37,82" fill="#fde047" stroke="#dc2626" stroke-width="2.5"/>
-                <text x="50" y="91" text-anchor="middle" font-size="15" font-weight="900" fill="#dc2626">S</text>
-                <rect x="42" y="58" width="16" height="15" rx="5" fill="#fcd34d"/>
-                <ellipse cx="50" cy="43" rx="21" ry="24" fill="#fde68a"/>
-                <path d="M29 36 Q32 14 52 15 Q71 15 71 36 Q65 25 51 25 Q36 25 29 36 Z" fill="#0f172a"/>
-                <path d="M49 23 Q44 33 51 36 Q55 37 53 32" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
-                <circle cx="42" cy="43" r="3" fill="#1e3a8a"/><circle cx="58" cy="43" r="3" fill="#1e3a8a"/>
-                <path d="M37 38 L46 39 M54 39 L63 38" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M43 54 Q50 59 58 54" fill="none" stroke="#b45309" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>`
-        },
-        {
-            id: 'batman', name: '蝙蝠俠老布', title: '高譚暗夜賭王', defaultNick: '蝙蝠俠老布',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#0f172a"/>
-                <circle cx="50" cy="42" r="36" fill="#eab308" opacity="0.2"/>
-                <path d="M12 74 Q50 62 88 74 L96 100 L4 100 Z" fill="#1e293b"/>
-                <ellipse cx="50" cy="86" rx="16" ry="9" fill="#fde047"/>
-                <path d="M39 86 Q45 81 50 85 Q55 81 61 86 Q56 91 50 89 Q44 91 39 86 Z" fill="#0f172a"/>
-                <ellipse cx="50" cy="47" rx="20" ry="22" fill="#fde68a"/>
-                <path d="M28 48 L31 12 L41 27 Q50 24 59 27 L69 12 L72 48 L63 52 L50 47 L37 52 Z" fill="#111827"/>
-                <polygon points="36,41 46,44 38,46" fill="#ffffff"/>
-                <polygon points="64,41 54,44 62,46" fill="#ffffff"/>
-                <path d="M43 58 Q50 55 57 58" fill="none" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>`
-        },
-        {
-            id: 'wonder', name: '神力女超人', title: '亞馬遜戰神', defaultNick: '神力女超人',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#450a0a"/>
-                <path d="M18 35 Q15 78 24 95 L76 95 Q85 78 82 35 Q68 14 50 14 Q32 14 18 35 Z" fill="#1e1b4b"/>
-                <path d="M20 75 Q50 65 80 75 L88 100 L12 100 Z" fill="#dc2626"/>
-                <path d="M30 76 L50 85 L70 76 L66 83 L50 91 L34 83 Z" fill="#fde047"/>
-                <ellipse cx="50" cy="46" rx="19" ry="22" fill="#fde68a"/>
-                <polygon points="31,34 50,25 69,34 67,40 33,40" fill="#fde047"/>
-                <polygon points="50,28 52,33 57,33 53,36 54,40 50,37 46,40 47,36 43,33 48,33" fill="#dc2626"/>
-                <circle cx="43" cy="46" r="2.8" fill="#1e3a8a"/><circle cx="57" cy="46" r="2.8" fill="#1e3a8a"/>
-                <path d="M44 57 Q50 61 56 57" fill="none" stroke="#dc2626" stroke-width="2.8" stroke-linecap="round"/>
-            </svg>`
-        },
-        {
-            id: 'spider', name: '蜘蛛小子彼得', title: '友善鄰居牌友', defaultNick: '蜘蛛小子',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#1e3a8a"/>
-                <path d="M18 76 Q50 64 82 76 L90 100 L10 100 Z" fill="#dc2626"/>
-                <ellipse cx="50" cy="46" rx="22" ry="26" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
-                <path d="M50 20 L50 72 M28 46 L72 46 M33 28 L67 64 M67 28 L33 64" stroke="#7f1d1d" stroke-width="1.2" opacity="0.65"/>
-                <path d="M33 39 Q38 32 47 43 Q42 52 33 46 Z" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
-                <path d="M67 39 Q62 32 53 43 Q58 52 67 46 Z" fill="#ffffff" stroke="#0f172a" stroke-width="3.5"/>
-            </svg>`
-        },
-        {
-            id: 'iron', name: '鋼鐵富豪東尼', title: '億萬天才牌霸', defaultNick: '鋼鐵東尼',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#450a0a"/>
-                <path d="M16 74 Q50 63 84 74 L92 100 L8 100 Z" fill="#b91c1c"/>
-                <circle cx="50" cy="86" r="8" fill="#38bdf8" stroke="#fde047" stroke-width="2.5"/>
-                <ellipse cx="50" cy="45" rx="22" ry="26" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
-                <path d="M34 28 L43 28 L45 36 L55 36 L57 28 L66 28 L68 58 L58 67 L42 67 L32 58 Z" fill="#fbbf24"/>
-                <rect x="36" y="42" width="10" height="5" rx="2" fill="#e0f2fe"/>
-                <rect x="54" y="42" width="10" height="5" rx="2" fill="#e0f2fe"/>
-                <path d="M40 58 L60 58" stroke="#78350f" stroke-width="2.5"/>
-            </svg>`
-        },
-        {
-            id: 'deadpool', name: '死侍嘴砲韋德', title: '打破第四面牆', defaultNick: '死侍韋德',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#18181b"/>
-                <line x1="22" y1="16" x2="42" y2="65" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
-                <line x1="78" y1="16" x2="58" y2="65" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
-                <path d="M16 74 Q50 64 84 74 L92 100 L8 100 Z" fill="#dc2626"/>
-                <ellipse cx="50" cy="46" rx="22" ry="25" fill="#dc2626" stroke="#09090b" stroke-width="2"/>
-                <ellipse cx="40" cy="45" rx="7" ry="11" fill="#09090b"/>
-                <ellipse cx="60" cy="45" rx="7" ry="11" fill="#09090b"/>
-                <ellipse cx="40" cy="45" rx="4.2" ry="5.2" fill="#ffffff"/>
-                <rect x="56" y="44" width="8" height="3" rx="1.5" fill="#ffffff"/>
-            </svg>`
-        },
-        {
-            id: 'joker', name: '小丑狂笑傑克', title: '混沌魔術師', defaultNick: '小丑傑克',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#2e1065"/>
-                <path d="M16 74 Q50 64 84 74 L92 100 L8 100 Z" fill="#7e22ce"/>
-                <polygon points="44,75 50,88 56,75" fill="#22c55e"/>
-                <path d="M24 36 Q20 14 39 18 Q50 8 61 18 Q80 14 76 36 Z" fill="#22c55e"/>
-                <ellipse cx="50" cy="47" rx="19" ry="22" fill="#f8fafc"/>
-                <circle cx="42" cy="44" r="3" fill="#0f172a"/><circle cx="58" cy="44" r="3" fill="#0f172a"/>
-                <path d="M37 54 Q50 68 63 54" fill="none" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
-            </svg>`
-        },
-        {
-            id: 'flash', name: '閃電快手巴里', title: '神速力快手', defaultNick: '閃電巴里',
-            svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                <rect width="100" height="100" fill="#7c2d12"/>
-                <path d="M16 74 Q50 64 84 74 L92 100 L8 100 Z" fill="#dc2626"/>
-                <circle cx="50" cy="86" r="8" fill="#ffffff" stroke="#fde047" stroke-width="2"/>
-                <polygon points="52,79 46,87 51,87 48,93 55,85 50,85" fill="#f59e0b"/>
-                <polygon points="24,42 14,32 28,36" fill="#fde047"/>
-                <polygon points="76,42 86,32 72,36" fill="#fde047"/>
-                <ellipse cx="50" cy="46" rx="20" ry="23" fill="#fde68a"/>
-                <path d="M30 48 Q30 20 50 20 Q70 20 70 48 L61 48 L50 43 L39 48 Z" fill="#dc2626"/>
-                <circle cx="42" cy="42" r="2.8" fill="#ffffff"/><circle cx="58" cy="42" r="2.8" fill="#ffffff"/>
-                <path d="M44 57 Q50 61 56 57" fill="none" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>`
-        }
+        { id: 'superman',         name: '超人克拉克', title: '氪星牌神',       defaultNick: '超人克拉克', icon: '/assets/icons/superman.webp' },
+        { id: 'batman',           name: '蝙蝠俠老布', title: '高譚暗夜賭王',   defaultNick: '蝙蝠俠老布', icon: '/assets/icons/batman.webp' },
+        { id: 'wonder',           name: '神力女超人', title: '亞馬遜戰神',     defaultNick: '神力女超人', icon: '/assets/icons/wonder.webp' },
+        { id: 'flash',            name: '閃電快手巴里', title: '神速力快手',   defaultNick: '閃電巴里',   icon: '/assets/icons/flash.webp' },
+        { id: 'archer',           name: '綠箭神射手', title: '百步穿楊牌俠',   defaultNick: '綠箭神射手', icon: '/assets/icons/archer.webp' },
+        { id: 'knight',           name: '鐵甲聖盾騎', title: '不屈銅牆鐵壁',   defaultNick: '鐵甲聖盾騎', icon: '/assets/icons/knight.webp' },
+        { id: 'mage',             name: '奧術大法師', title: '預言算牌宗師',   defaultNick: '奧術大法師', icon: '/assets/icons/mage.webp' },
+        { id: 'paladin',          name: '聖光大天使', title: '天界降臨戰神',   defaultNick: '聖光大天使', icon: '/assets/icons/paladin.webp' },
+        { id: 'cat_garen',        name: '橘貓蓋倫',   title: '德瑪西亞巨劍喵', defaultNick: '橘貓蓋倫',   icon: '/assets/icons/cat_garen.webp' },
+        { id: 'cat_lee_sin',      name: '橘貓李星',   title: '氣功盲僧飛踢喵', defaultNick: '橘貓李星',   icon: '/assets/icons/cat_lee_sin.webp' },
+        { id: 'cat_teemo',        name: '橘貓提摩',   title: '毒蘑菇吹箭喵',   defaultNick: '橘貓提摩',   icon: '/assets/icons/cat_teemo.webp' },
+        { id: 'cat_royal_knight', name: '皇家騎士貓', title: '閃亮大眼守衛喵', defaultNick: '皇家騎士貓', icon: '/assets/icons/cat_royal_knight.webp' },
+        { id: 'cat_monk',         name: '功夫武僧貓', title: '如來神掌橘貓',   defaultNick: '功夫武僧貓', icon: '/assets/icons/cat_monk.webp' },
+        { id: 'cat_scout_ranger', name: '斥候巡林貓', title: '偵查算牌小橘貓', defaultNick: '斥候巡林貓', icon: '/assets/icons/cat_scout_ranger.webp' },
     ];
 
     const HERO_MAP = Object.fromEntries(HERO_CATALOG.map(h => [h.id, h]));
@@ -3119,6 +3185,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     // 3. 遊戲前端狀態與無閃爍渲染引擎
     // ==========================================
     let selectedAvatar = sessionStorage.getItem('bigtwo_avatar') || 'superman';
+    if (!HERO_MAP[selectedAvatar]) {
+        selectedAvatar = 'superman';
+        sessionStorage.setItem('bigtwo_avatar', selectedAvatar);
+    }
     let currentRoomId = sessionStorage.getItem('bigtwo_room_id') || null;
     let currentPlayerId = sessionStorage.getItem('bigtwo_player_id') || null;
 
@@ -3148,7 +3218,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
         const grid = document.getElementById('hero-picker-grid');
         grid.innerHTML = HERO_CATALOG.map(h => `
             <div class="hero-pick-card ${h.id === selectedAvatar ? 'active' : ''}" data-hero="${h.id}" onclick="selectHero('${h.id}')">
-                <div class="hero-pick-avatar">${h.svg}</div>
+                <div class="hero-pick-avatar">${getHeroSvg(h.id)}</div>
                 <div class="hero-pick-name">${h.name}</div>
                 <div class="hero-pick-title">${h.title}</div>
             </div>
@@ -3156,6 +3226,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     }
 
     function selectHero(heroId) {
+        if (!HERO_MAP[heroId]) return;
         selectedAvatar = heroId;
         sessionStorage.setItem('bigtwo_avatar', heroId);
         playSfx('select');
@@ -3163,14 +3234,26 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             el.classList.toggle('active', el.dataset.hero === heroId);
         });
         const nickInput = document.getElementById('nickname-input');
-        const defaultNicks = HERO_CATALOG.map(h => h.defaultNick).concat(['超人賭神', '賭神', '玩家']);
+        const defaultNicks = HERO_CATALOG.map(h => h.defaultNick).concat(['超人賭神', '賭神', '玩家', '蜘蛛小子', '鋼鐵東尼', '死侍韋德', '小丑傑克']);
         if (defaultNicks.includes(nickInput.value.trim())) {
             nickInput.value = HERO_MAP[heroId].defaultNick;
         }
     }
 
     function getHeroSvg(avatarId) {
-        return (HERO_MAP[avatarId] || HERO_MAP['superman']).svg;
+        const hero = HERO_MAP[avatarId] || HERO_MAP['superman'];
+        return `<img class="hero-icon-img" src="${hero.icon}" alt="${escapeHtml(hero.name)}" decoding="async">`;
+    }
+
+    function toggleMobileAssist() {
+        const dash = document.getElementById('player-dashboard');
+        const btn = document.getElementById('btn-toggle-assist');
+        if (!dash) return;
+        const isOpen = dash.classList.toggle('assist-open');
+        if (btn) {
+            btn.classList.toggle('active', isOpen);
+            btn.innerText = isOpen ? '✕ 收起' : '🛠️ 工具';
+        }
     }
 
     function showToast(msg, bgColor = '#dc2626') {
@@ -3727,7 +3810,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             }).join('');
         }
 
-        // 手機版：渲染本尊整合精簡狀態條（頭像、暱稱、剩餘張數、積分/勝場）
+        // 手機版：渲染本尊整合精簡狀態條（頭像、暱稱、剩餘張數、積分/勝場＋選牌精簡預覽）
         const myStatusEl = document.getElementById('mobile-my-status');
         const me = byRel[0];
         if (myStatusEl && me) {
@@ -3741,12 +3824,14 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                     <div class="mobile-my-name">${escapeHtml(me.nickname)}</div>
                 </div>
                 <div class="mobile-my-metrics">
+                    <span id="mobile-inline-combo" class="mobile-inline-combo"></span>
                     <span class="mobile-my-cards-pill ${isDanger ? 'danger-siren' : ''}">
                         ${state.status === 'waiting' ? '⏳ 等待中' : (isDanger ? `🚨 剩 ${me.hand_count} 張` : `🂠 ${me.hand_count} 張`)}
                     </span>
                     <span class="mobile-my-score">分 ${scoreStr} · ${me.wins}勝</span>
                 </div>
             `;
+            updateComboPreview();
         }
     }
 
@@ -3889,6 +3974,17 @@ EMBEDDED_HTML = """<!DOCTYPE html>
         const info = classifyClientPreview(arr);
         badge.className = 'combo-preview-badge' + (info.ok === true ? ' valid' : info.ok === false ? ' invalid' : '');
         badge.innerText = info.text;
+
+        const inline = document.getElementById('mobile-inline-combo');
+        if (inline) {
+            if (arr.length === 0) {
+                inline.className = 'mobile-inline-combo';
+                inline.innerText = '';
+            } else {
+                inline.className = 'mobile-inline-combo ' + (info.ok === true ? 'valid' : 'invalid');
+                inline.innerText = info.text.replace(/^([✅🔥💣⚡🐉⚠️💡]\\s*)(已選：)?/, '$1');
+            }
+        }
     }
 
     function updateControlsAndLogs(state) {
@@ -4148,6 +4244,35 @@ class BigTwoHTTPRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(EMBEDDED_HTML.encode('utf-8'))
+        elif path.startswith('/assets/icons/'):
+            filename = path[len('/assets/icons/'):]
+            if not re.fullmatch(r'[a-z0-9_]+\.webp', filename):
+                self.send_error(404, "Not Found")
+                return
+            icon_path = ASSETS_ICONS_DIR / filename
+            if not icon_path.is_file():
+                self.send_error(404, "Not Found")
+                return
+            data = icon_path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+        elif path == '/favicon.ico':
+            icon_path = ASSETS_ICONS_DIR / "superman.webp"
+            if icon_path.is_file():
+                data = icon_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/webp")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+            else:
+                self.send_response(204)
+                self.end_headers()
         elif path == '/health':
             self._send_json(200, {"status": "ok"})
         elif path == '/api/room/state':

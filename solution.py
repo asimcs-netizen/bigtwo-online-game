@@ -1564,7 +1564,26 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             padding: 14px;
             box-shadow: 0 18px 45px rgba(0,0,0,0.65);
             backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
         }
+        .game-panel.hidden { display: none; }
+        .battle-main-stage { display: block; }
+        .secondary-panel {
+            display: block;
+            margin-top: 10px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1.5px solid rgba(255,255,255,0.15);
+            border-radius: 16px;
+            padding: 10px 12px;
+        }
+        .secondary-panel .taunt-bar {
+            margin-top: 0;
+            padding-top: 0;
+            border-top: none;
+        }
+        .lbl-short { display: none; }
+        .lbl-full { display: inline; }
         .room-topbar {
             display: flex;
             justify-content: space-between;
@@ -1603,17 +1622,6 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 "bottom bottom bottom";
             gap: 10px;
             box-shadow: inset 0 0 50px rgba(0,0,0,0.6), 0 10px 25px rgba(0,0,0,0.5);
-        }
-        @media (max-width: 780px) {
-            .casino-arena {
-                grid-template-columns: 1fr 1fr;
-                grid-template-rows: auto auto auto auto;
-                grid-template-areas:
-                    "top top"
-                    "left right"
-                    "center center"
-                    "bottom bottom";
-            }
         }
 
         .seat-slot { display: flex; justify-content: center; align-items: center; position: relative; }
@@ -2076,6 +2084,689 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             pointer-events: none;
         }
         .toast.show { opacity: 1; transform: translateY(0); }
+
+        /* ==========================================
+           手機精簡元件（桌機預設隱藏，完全不影響桌機版）
+           ========================================== */
+        .mobile-opponents-bar,
+        .mobile-my-status,
+        .mobile-turn-pill,
+        .mobile-only-btn {
+            display: none;
+        }
+        .mobile-speech-strip {
+            display: none;
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-4px);
+            max-width: calc(100% - 16px);
+            background: rgba(255, 255, 255, 0.96);
+            color: #0f172a;
+            border: 2px solid #0f172a;
+            border-radius: 999px;
+            padding: 2px 10px 2px 4px;
+            font-size: 0.72rem;
+            font-weight: 900;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 2px 2px 0 #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+        .mobile-speech-strip.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .mobile-speech-avatar {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1px solid #0f172a;
+            flex-shrink: 0;
+        }
+        .mobile-speech-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 對手精簡膠囊 */
+        .mobile-opp-pill {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 4px 6px;
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+            min-width: 0;
+        }
+        .mobile-opp-pill.current-turn {
+            border-color: #fde047;
+            box-shadow: 0 0 12px rgba(253, 224, 71, 0.7);
+            background: rgba(30, 41, 59, 0.96);
+        }
+        .mobile-opp-pill.passed {
+            opacity: 0.62;
+        }
+        .mobile-opp-pill.empty-slot {
+            opacity: 0.5;
+            border-style: dashed;
+            justify-content: center;
+            font-size: 0.7rem;
+            color: #94a3b8;
+        }
+        .mobile-opp-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1.5px solid #fde047;
+            flex-shrink: 0;
+            background: #0f172a;
+        }
+        .mobile-opp-info {
+            flex: 1;
+            min-width: 0;
+            line-height: 1.15;
+            text-align: left;
+        }
+        .mobile-opp-name {
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-opp-sub {
+            font-size: 0.64rem;
+            color: #94a3b8;
+            font-weight: 700;
+        }
+        .mobile-opp-count {
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.14);
+            color: #fde047;
+            font-size: 0.72rem;
+            font-weight: 900;
+            padding: 2px 6px;
+            border-radius: 999px;
+            min-width: 24px;
+            text-align: center;
+        }
+        .mobile-opp-count.danger-siren {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: #fff;
+            animation: sirenBlink 0.55s infinite alternate;
+        }
+        .mobile-opp-pass-badge {
+            position: absolute;
+            top: -5px;
+            right: -3px;
+            background: #ef4444;
+            color: #fff;
+            font-size: 0.56rem;
+            font-weight: 900;
+            padding: 1px 4px;
+            border-radius: 4px;
+            border: 1px solid #fde047;
+            line-height: 1.1;
+        }
+
+        /* 本尊精簡狀態條 */
+        .mobile-my-status {
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: rgba(30, 41, 59, 0.85);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            padding: 4px 8px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .mobile-my-status.my-turn {
+            border-color: #fde047;
+            box-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+        }
+        .mobile-my-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .mobile-my-avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1.5px solid #fde047;
+            flex-shrink: 0;
+        }
+        .mobile-my-name {
+            font-size: 0.78rem;
+            font-weight: 900;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-my-metrics {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 800;
+        }
+        .mobile-my-cards-pill {
+            background: rgba(251, 191, 36, 0.2);
+            color: #fde047;
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            padding: 1px 6px;
+            border-radius: 999px;
+        }
+        .mobile-my-cards-pill.danger-siren {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: #fff;
+            border-color: #fde047;
+        }
+        .mobile-my-score {
+            color: #cbd5e1;
+            font-size: 0.7rem;
+        }
+
+        /* 桌面輪次提示條 */
+        .mobile-turn-pill {
+            font-size: 0.76rem;
+            font-weight: 900;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #93c5fd;
+            text-align: center;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-turn-pill.my-turn {
+            background: rgba(234, 179, 8, 0.24);
+            border-color: #fde047;
+            color: #fde047;
+            box-shadow: 0 0 10px rgba(253, 224, 71, 0.35);
+        }
+
+        /* 觸控裝置停用 hover 上浮，避免取消選牌後卡住 */
+        @media (hover: none) {
+            .my-hand-area .card:hover {
+                transform: none;
+                z-index: auto;
+            }
+        }
+
+        /* ==========================================
+           手機精簡模式共用規則（直向 <= 780px 或 橫向高 <= 520px）
+           ========================================== */
+        @media (max-width: 780px) and (orientation: portrait),
+               (max-height: 520px) and (orientation: landscape) {
+            body.in-game .top-header {
+                display: none;
+            }
+            .top-header {
+                margin-bottom: 6px;
+            }
+            h1 {
+                font-size: 1.08rem;
+            }
+            .brand-badge {
+                font-size: 0.68rem;
+                padding: 2px 7px;
+            }
+            .lobby-panel {
+                padding: 14px;
+                border-radius: 14px;
+            }
+            .hero-grid {
+                grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+                gap: 7px;
+                margin-bottom: 12px;
+            }
+            .hero-pick-avatar {
+                width: 48px;
+                height: 48px;
+            }
+            .hero-pick-name { font-size: 0.8rem; }
+            .hero-pick-title { font-size: 0.66rem; }
+
+            /* 隱藏桌機 4 張完整席位卡，啟用精簡對手條與本尊狀態 */
+            .seat-slot { display: none !important; }
+            .mobile-opponents-bar { display: flex; }
+            .mobile-my-status { display: flex; }
+            .mobile-turn-pill { display: inline-block; }
+            .mobile-speech-strip { display: inline-flex; }
+            .mobile-only-btn { display: inline-flex; }
+            .hand-title-desktop { display: none; }
+            .lbl-short { display: inline; }
+            .lbl-full { display: none; }
+
+            /* 核心區與底部次要／離開區排序 */
+            .battle-main-stage { order: 1; }
+            .secondary-panel {
+                order: 2;
+                margin-top: 8px;
+                background: rgba(15, 23, 42, 0.72);
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 12px;
+                padding: 8px;
+            }
+            .secondary-panel .taunt-bar {
+                margin-top: 0;
+                padding-top: 0;
+                border-top: none;
+                gap: 5px;
+            }
+            .secondary-panel .taunt-chip {
+                font-size: 0.72rem;
+                padding: 3px 8px;
+            }
+            .secondary-panel .log-box {
+                margin-top: 6px;
+                max-height: 82px;
+                font-size: 0.74rem;
+                padding: 6px 8px;
+            }
+
+            /* 等待開局時 room-topbar 留頂部方便看房號；開始對戰／結束後全部移到最下方 */
+            .game-panel[data-status="waiting"] .room-topbar {
+                order: 0;
+                padding-bottom: 6px;
+                margin-bottom: 6px;
+            }
+            .game-panel[data-status="playing"] .room-topbar,
+            .game-panel[data-status="finished"] .room-topbar {
+                order: 99;
+                margin-top: 8px;
+                margin-bottom: 0;
+                padding: 8px 2px 2px;
+                border-bottom: none;
+                border-top: 1px dashed rgba(255, 255, 255, 0.18);
+                justify-content: center;
+                gap: 6px;
+            }
+            .game-panel[data-status="playing"] #turn-banner-text,
+            .game-panel[data-status="finished"] #turn-banner-text {
+                display: none;
+            }
+            .game-panel[data-status="waiting"] .my-hand-area {
+                min-height: 44px;
+                padding: 8px;
+            }
+
+            .room-pill {
+                font-size: 0.76rem;
+                padding: 4px 9px;
+            }
+            .owner-banner {
+                padding: 3px 10px;
+                font-size: 0.76rem;
+                gap: 6px;
+                max-width: 100%;
+            }
+            .owner-mini-avatar {
+                width: 20px;
+                height: 20px;
+            }
+            .hand-type-chip {
+                font-size: 0.7rem;
+                padding: 1px 7px;
+            }
+            .combo-preview-badge {
+                font-size: 0.72rem;
+                padding: 3px 8px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .flying-from-tag {
+                font-size: 0.68rem;
+                padding: 2px 8px;
+            }
+            .flying-cards-row .card {
+                width: 44px;
+                height: 64px;
+                padding: 2px 4px;
+            }
+            .flying-cards-row .card-corner { font-size: 0.72rem; }
+            .flying-cards-row .card-center-art { font-size: 1.1rem; }
+            .comic-burst {
+                font-size: 1.15rem;
+                padding: 9px 16px;
+                border-width: 3px;
+            }
+            .toast {
+                top: 10px;
+                right: 10px;
+                left: 10px;
+                text-align: center;
+                font-size: 0.84rem;
+                padding: 8px 12px;
+            }
+            .summary-modal {
+                padding: 14px;
+                max-height: 92vh;
+                overflow-y: auto;
+            }
+        }
+
+        /* ==========================================
+           手機直向模式（Portrait · 雙排手牌 · 單屏核心對戰）
+           ========================================== */
+        @media (max-width: 780px) and (orientation: portrait) {
+            body {
+                padding: 4px 6px 18px;
+            }
+            .container {
+                gap: 6px;
+            }
+            .game-panel {
+                padding: 8px;
+                border-radius: 14px;
+                gap: 0;
+            }
+            .battle-main-stage {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .casino-arena {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 7px;
+                min-height: auto;
+                border-width: 3px;
+                border-radius: 16px;
+            }
+            .mobile-opponents-bar {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 5px;
+                width: 100%;
+            }
+            .desktop-stage {
+                min-height: 146px;
+                padding: 22px 8px 8px;
+                gap: 6px;
+                border-radius: 14px;
+                width: 100%;
+            }
+            .table-cards {
+                min-height: 78px;
+                gap: 4px;
+                flex-wrap: nowrap;
+                width: 100%;
+            }
+            .table-cards .card {
+                width: min(54px, calc((100% - 16px) / 5));
+                height: auto;
+                aspect-ratio: 66 / 98;
+                padding: 3px 4px;
+                border-radius: 7px;
+            }
+            .table-cards .card-corner { font-size: 0.8rem; }
+            .table-cards .card-center-art { font-size: 1.3rem; }
+            .table-cards .card-boss-tag { font-size: 0.5rem; padding: 1px 2px; top: 2px; right: 2px; }
+
+            .player-dashboard {
+                margin-top: 0;
+                padding: 7px;
+                border-radius: 14px;
+            }
+            .dashboard-controls-group {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                margin-bottom: 5px;
+            }
+            .assist-toolbar {
+                margin-bottom: 0;
+                gap: 5px;
+                flex-wrap: nowrap;
+            }
+            .assist-toolbar .assist-left {
+                flex: 1;
+                min-width: 0;
+            }
+            .assist-toolbar .assist-right {
+                display: flex;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            .assist-toolbar .btn-sm {
+                padding: 5px 7px;
+                font-size: 0.72rem;
+            }
+
+            /* 直向雙排手牌（最多 7 張/排，13 張穩定 7+6 兩排） */
+            .my-hand-area {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                align-items: flex-end;
+                row-gap: 6px;
+                column-gap: 3px;
+                min-height: 146px;
+                padding: 15px 4px 6px;
+                border-radius: 10px;
+            }
+            .my-hand-area .card {
+                width: min(50px, calc((100% - 18px) / 7));
+                height: auto;
+                aspect-ratio: 66 / 98;
+                padding: 3px 4px;
+                border-radius: 7px;
+            }
+            .my-hand-area .card-corner { font-size: 0.78rem; }
+            .my-hand-area .card-center-art { font-size: 1.2rem; }
+            .my-hand-area .card-boss-tag { font-size: 0.48rem; padding: 1px 2px; top: 2px; right: 2px; }
+            .my-hand-area .card.selected {
+                transform: translateY(-12px) scale(1.04);
+                z-index: 12;
+            }
+
+            .actions-bar {
+                margin-top: 7px;
+                gap: 8px;
+                flex-wrap: nowrap;
+            }
+            .actions-bar .btn {
+                padding: 10px 12px;
+                font-size: 0.92rem;
+                justify-content: center;
+            }
+            #btn-play { flex: 1.3; }
+            #btn-pass { flex: 1; }
+            #btn-start, #btn-rematch-main { flex: 1; }
+        }
+
+        /* ==========================================
+           手機橫向模式（Landscape · 三欄上舞台＋單排全寬手牌）
+           ========================================== */
+        @media (max-height: 520px) and (orientation: landscape) {
+            body {
+                padding: 4px 8px 14px;
+            }
+            .container {
+                max-width: 100%;
+                gap: 6px;
+            }
+            .game-panel {
+                padding: 6px 8px;
+                border-radius: 14px;
+            }
+            .battle-main-stage {
+                display: grid;
+                grid-template-columns: 138px 1fr 158px;
+                grid-template-rows: auto auto auto;
+                grid-template-areas:
+                    "opponents stage ctrltop"
+                    "opponents stage ctrlact"
+                    "hand hand hand";
+                gap: 6px;
+                align-items: stretch;
+            }
+            .casino-arena {
+                display: contents;
+            }
+            .mobile-opponents-bar {
+                grid-area: opponents;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                gap: 5px;
+                background: rgba(7, 40, 18, 0.72);
+                border: 1.5px solid rgba(251, 191, 36, 0.35);
+                border-radius: 12px;
+                padding: 5px;
+            }
+            .desktop-stage {
+                grid-area: stage;
+                min-height: 138px;
+                padding: 20px 8px 6px;
+                gap: 4px;
+                border-radius: 14px;
+                background: radial-gradient(ellipse at center, #1b7a3d 0%, #0d4a22 62%, #072812 100%);
+                border: 3px solid #451a03;
+                outline: 1.5px solid rgba(251, 191, 36, 0.45);
+                box-shadow: inset 0 0 28px rgba(0,0,0,0.55);
+            }
+            .table-cards {
+                min-height: 70px;
+                gap: 4px;
+                flex-wrap: nowrap;
+            }
+            .table-cards .card {
+                width: 48px;
+                height: 70px;
+                padding: 3px 4px;
+                border-radius: 7px;
+            }
+            .table-cards .card-corner { font-size: 0.76rem; }
+            .table-cards .card-center-art { font-size: 1.2rem; }
+            .table-cards .card-boss-tag { font-size: 0.46rem; padding: 1px 2px; top: 2px; right: 2px; }
+
+            .player-dashboard {
+                display: contents;
+            }
+            .dashboard-controls-group {
+                grid-area: ctrltop;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                gap: 4px;
+                background: rgba(15, 23, 42, 0.86);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                border-radius: 12px 12px 6px 6px;
+                padding: 5px 6px;
+            }
+            .mobile-my-status {
+                padding: 3px 5px;
+                border-radius: 8px;
+            }
+            .mobile-my-avatar { width: 20px; height: 20px; }
+            .mobile-my-name { font-size: 0.7rem; max-width: 54px; }
+            .mobile-my-score { display: none; }
+
+            .assist-toolbar {
+                margin-bottom: 0;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 4px;
+            }
+            .assist-toolbar .assist-left { width: 100%; }
+            .assist-toolbar .combo-preview-badge {
+                display: block;
+                width: 100%;
+                text-align: center;
+                font-size: 0.68rem;
+                padding: 2px 6px;
+            }
+            .assist-toolbar .assist-right {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 3px;
+            }
+            .assist-toolbar .btn-sm {
+                padding: 4px 2px;
+                font-size: 0.66rem;
+                justify-content: center;
+                white-space: nowrap;
+            }
+
+            .actions-bar {
+                grid-area: ctrlact;
+                margin-top: 0;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                gap: 5px;
+                background: rgba(15, 23, 42, 0.86);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                border-radius: 6px 6px 12px 12px;
+                padding: 5px 6px;
+            }
+            .actions-bar .btn {
+                width: 100%;
+                justify-content: center;
+                padding: 7px 6px;
+                font-size: 0.82rem;
+                border-radius: 8px;
+            }
+
+            /* 橫向單排手牌（全寬重疊式，13 張一次排開免換行） */
+            .my-hand-area {
+                grid-area: hand;
+                display: flex;
+                flex-wrap: nowrap;
+                justify-content: center;
+                align-items: flex-end;
+                gap: 0;
+                min-height: 98px;
+                padding: 16px 8px 5px;
+                overflow-x: auto;
+                background: rgba(0, 0, 0, 0.35);
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 12px;
+            }
+            .my-hand-area .card {
+                flex: 0 0 auto;
+                width: clamp(46px, 7vw, 58px);
+                height: clamp(68px, 10.2vw, 84px);
+                padding: 3px 5px;
+                border-radius: 8px;
+            }
+            .my-hand-area .card + .card {
+                margin-left: clamp(-12px, -1vw, -4px);
+            }
+            .my-hand-area .card-corner { font-size: 0.78rem; }
+            .my-hand-area .card-center-art { font-size: 1.25rem; }
+            .my-hand-area .card-boss-tag { font-size: 0.48rem; padding: 1px 2px; top: 2px; right: 2px; }
+            .my-hand-area .card.selected {
+                transform: translateY(-14px) scale(1.05);
+                z-index: 20;
+            }
+        }
     </style>
 </head>
 <body>
@@ -2110,61 +2801,74 @@ EMBEDDED_HTML = """<!DOCTYPE html>
         </div>
 
         <!-- 遊戲主舞台 -->
-        <div id="game-panel" class="game-panel" style="display: none;">
+        <div id="game-panel" class="game-panel hidden" data-status="waiting">
             <div class="room-topbar">
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center;">
                     <span id="room-info-text" class="room-pill">房號: ----</span>
                     <span id="turn-banner-text" style="font-weight:900; font-size:0.92rem; color:#86efac;">準備開戰</span>
                 </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
                     <button class="btn btn-secondary btn-sm" onclick="copyRoomLink()">📋 複製房號</button>
+                    <button id="btn-sound-room" class="btn btn-secondary btn-sm mobile-only-btn" onclick="toggleSound()">🔊 音效</button>
                     <button id="btn-rematch-top" class="btn btn-green btn-sm" style="display:none;" onclick="restartRoomGame()">🔄 再來一局</button>
                     <button class="btn btn-danger btn-sm" onclick="leaveRoom()">🚪 離開房間</button>
                 </div>
             </div>
 
-            <!-- 四家方位牌桌 (上 / 左 / 中央桌面 / 右 / 下方自己) -->
-            <div id="casino-arena" class="casino-arena">
-                <div id="seat-top" class="seat-slot seat-top"></div>
-                <div id="seat-left" class="seat-slot seat-left"></div>
+            <!-- 核心對戰舞台（桌機垂直排；手機直向單屏精簡；手機橫向三欄＋單排手牌） -->
+            <div class="battle-main-stage">
+                <!-- 四家方位牌桌 (桌機完整四席；手機隱藏四席並改顯示精簡對手條＋中央桌面) -->
+                <div id="casino-arena" class="casino-arena">
+                    <div id="mobile-opponents-bar" class="mobile-opponents-bar" aria-label="對手狀態"></div>
+                    <div id="seat-top" class="seat-slot seat-top"></div>
+                    <div id="seat-left" class="seat-slot seat-left"></div>
 
-                <!-- 中央桌面舞台 -->
-                <div id="desktop-stage" class="desktop-stage">
-                    <div id="owner-banner" class="owner-banner">
-                        <span>🃏 等待英雄出牌</span>
+                    <!-- 中央桌面舞台 -->
+                    <div id="desktop-stage" class="desktop-stage">
+                        <div id="mobile-speech-strip" class="mobile-speech-strip"></div>
+                        <div id="owner-banner" class="owner-banner">
+                            <span>🃏 等待英雄出牌</span>
+                        </div>
+                        <div id="table-cards" class="table-cards">
+                            <span style="color: rgba(255,255,255,0.5); font-weight:700;">自由出牌桌面</span>
+                        </div>
+                        <div id="mobile-turn-pill" class="mobile-turn-pill">準備開戰</div>
                     </div>
-                    <div id="table-cards" class="table-cards">
-                        <span style="color: rgba(255,255,255,0.5); font-weight:700;">自由出牌桌面</span>
-                    </div>
+
+                    <div id="seat-right" class="seat-slot seat-right"></div>
+                    <div id="seat-bottom" class="seat-slot seat-bottom"></div>
                 </div>
 
-                <div id="seat-right" class="seat-slot seat-right"></div>
-                <div id="seat-bottom" class="seat-slot seat-bottom"></div>
+                <!-- 玩家智慧操控區 -->
+                <div class="player-dashboard">
+                    <div class="dashboard-controls-group">
+                        <div id="mobile-my-status" class="mobile-my-status"></div>
+                        <div class="assist-toolbar">
+                            <div class="assist-left" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span class="hand-title-desktop" style="font-weight:900; color:#fde047;">🎴 我的手牌</span>
+                                <span id="combo-preview" class="combo-preview-badge">點擊撲克牌選取組合</span>
+                            </div>
+                            <div class="assist-right" style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button class="btn btn-blue btn-sm" onclick="requestSmartHint()"><span class="lbl-full">💡 提示出牌</span><span class="lbl-short">💡提示</span></button>
+                                <button class="btn btn-secondary btn-sm" onclick="clearSelection()"><span class="lbl-full">🧹 重選</span><span class="lbl-short">🧹重選</span></button>
+                                <button id="btn-sort-mode" class="btn btn-secondary btn-sm" onclick="toggleSortMode()"><span class="lbl-full">🔀 排序：點數</span><span class="lbl-short">🔀點數</span></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="my-hand-area" class="my-hand-area"></div>
+
+                    <div class="actions-bar">
+                        <button id="btn-start" class="btn btn-green" style="display:none;" onclick="startRoomGame()"><span class="lbl-full">🎬 開始遊戲 (不足自動補 AI 英雄)</span><span class="lbl-short">🎬 開始遊戲</span></button>
+                        <button id="btn-play" class="btn" onclick="playSelectedCards()">🚀 出牌！</button>
+                        <button id="btn-pass" class="btn btn-danger" onclick="passTurn()"><span class="lbl-full">💨 過牌 (Pass)</span><span class="lbl-short">💨 過牌</span></button>
+                        <button id="btn-rematch-main" class="btn btn-green" style="display:none;" onclick="restartRoomGame()"><span class="lbl-full">🔄 原班英雄再戰一局！</span><span class="lbl-short">🔄 再來一局</span></button>
+                    </div>
+                </div>
             </div>
 
-            <!-- 玩家智慧操控區 -->
-            <div class="player-dashboard">
-                <div class="assist-toolbar">
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-weight:900; color:#fde047;">🎴 我的手牌</span>
-                        <span id="combo-preview" class="combo-preview-badge">點擊撲克牌選取組合</span>
-                    </div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <button class="btn btn-blue btn-sm" onclick="requestSmartHint()">💡 提示出牌</button>
-                        <button class="btn btn-secondary btn-sm" onclick="clearSelection()">🧹 重選</button>
-                        <button id="btn-sort-mode" class="btn btn-secondary btn-sm" onclick="toggleSortMode()">🔀 排序：點數</button>
-                    </div>
-                </div>
-
-                <div id="my-hand-area" class="my-hand-area"></div>
-
-                <div class="actions-bar">
-                    <button id="btn-start" class="btn btn-green" style="display:none;" onclick="startRoomGame()">🎬 開始遊戲 (不足自動補 AI 英雄)</button>
-                    <button id="btn-play" class="btn" onclick="playSelectedCards()">🚀 出牌！</button>
-                    <button id="btn-pass" class="btn btn-danger" onclick="passTurn()">💨 過牌 (Pass)</button>
-                    <button id="btn-rematch-main" class="btn btn-green" style="display:none;" onclick="restartRoomGame()">🔄 原班英雄再戰一局！</button>
-                </div>
-
+            <!-- 次要互動與戰況紀錄（手機版開局後置於核心手牌與主操作之下，緊鄰最底離開區） -->
+            <div class="secondary-panel">
                 <!-- 爆笑嗆聲快捷列 -->
                 <div class="taunt-bar">
                     <span style="font-size:0.78rem; color:#94a3b8; align-self:center;">💬 趣味嗆聲：</span>
@@ -2194,6 +2898,15 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 <button class="btn btn-green" onclick="restartRoomGame()">🔄 再來一局</button>
                 <button class="btn btn-secondary" onclick="closeSummaryModal()">👀 查看桌面</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 手機版：點擊對手膠囊查看完整戰績浮層 -->
+    <div id="opponents-modal-backdrop" class="summary-modal-backdrop" onclick="if (event.target === this) closeOpponentsModal()">
+        <div class="summary-modal">
+            <h2 style="color:#fde047; font-size:1.2rem; margin-bottom:10px;">👥 全場英雄即時狀態</h2>
+            <div id="opponents-modal-list" style="margin-bottom:14px;"></div>
+            <button class="btn btn-secondary" onclick="closeOpponentsModal()">✕ 關閉</button>
         </div>
     </div>
 
@@ -2397,6 +3110,8 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     function toggleSound() {
         soundEnabled = !soundEnabled;
         document.getElementById('btn-sound').innerText = soundEnabled ? '🔊 音效：開' : '🔇 音效：關';
+        const roomSoundBtn = document.getElementById('btn-sound-room');
+        if (roomSoundBtn) roomSoundBtn.innerText = soundEnabled ? '🔊 音效' : '🔇 靜音';
     }
 
     // ==========================================
@@ -2423,6 +3138,7 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     let lastShownSummaryRound = -1;
     let bubbleTimers = {};
     let activeBubbles = {}; // playerId -> { text, expiresAt }
+    let mobileSpeechTimer = null;
 
     const RANK_VAL = {'3':1,'4':2,'5':3,'6':4,'7':5,'8':6,'9':7,'10':8,'J':9,'Q':10,'K':11,'A':12,'2':13};
     const SUIT_VAL = {'C':1,'D':2,'H':3,'S':4};
@@ -2620,7 +3336,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 
     function toggleSortMode() {
         sortMode = (sortMode === 'rank') ? 'suit' : 'rank';
-        document.getElementById('btn-sort-mode').innerText = sortMode === 'rank' ? '🔀 排序：點數' : '🔀 排序：花色';
+        const btn = document.getElementById('btn-sort-mode');
+        btn.innerHTML = sortMode === 'rank'
+            ? '<span class="lbl-full">🔀 排序：點數</span><span class="lbl-short">🔀點數</span>'
+            : '<span class="lbl-full">🔀 排序：花色</span><span class="lbl-short">🔀花色</span>';
         sortCachedHand();
         renderHandDOM();
     }
@@ -2649,7 +3368,11 @@ EMBEDDED_HTML = """<!DOCTYPE html>
         isAnimatingQueue = false;
         lastShownSummaryRound = -1;
         activeBubbles = {};
+        clearTimeout(mobileSpeechTimer);
+        const strip = document.getElementById('mobile-speech-strip');
+        if (strip) strip.classList.remove('visible');
         closeSummaryModal();
+        closeOpponentsModal();
     }
 
     function leaveRoom() {
@@ -2662,7 +3385,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             pollTimer = null;
         }
         resetClientSessionState();
-        document.getElementById('game-panel').style.display = 'none';
+        document.body.classList.remove('in-game');
+        const gamePanel = document.getElementById('game-panel');
+        gamePanel.classList.add('hidden');
+        gamePanel.dataset.status = 'waiting';
         document.getElementById('lobby-panel').style.display = 'block';
     }
 
@@ -2674,8 +3400,9 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     }
 
     function enterGameUI() {
+        document.body.classList.add('in-game');
         document.getElementById('lobby-panel').style.display = 'none';
-        document.getElementById('game-panel').style.display = 'block';
+        document.getElementById('game-panel').classList.remove('hidden');
         if (pollTimer) clearInterval(pollTimer);
         pollTimer = setInterval(() => pollState(false), 1400);
     }
@@ -2786,6 +3513,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
         return new Promise(r => setTimeout(r, ms));
     }
 
+    function isMobileCompactMode() {
+        return window.matchMedia('(max-width: 780px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape)').matches;
+    }
+
     function getSeatDirectionLabel(playerId) {
         const seatEl = document.getElementById(`seat-card-${playerId}`);
         if (!seatEl) return '';
@@ -2795,7 +3526,14 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     function animateCardsFromPlayerToDesktop(act, fastMode = false) {
         return new Promise(resolve => {
             const fxLayer = document.getElementById('fx-layer');
-            const sourceEl = document.getElementById(`seat-card-${act.player_id}`);
+            let sourceEl = null;
+            if (isMobileCompactMode()) {
+                sourceEl = (act.player_id === currentPlayerId)
+                    ? (document.getElementById('my-hand-area') || document.getElementById('mobile-my-status'))
+                    : document.getElementById(`mobile-opp-${act.player_id}`);
+            } else {
+                sourceEl = document.getElementById(`seat-card-${act.player_id}`);
+            }
             const targetEl = document.getElementById('table-cards');
             if (!sourceEl || !targetEl) {
                 resolve();
@@ -2804,6 +3542,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 
             const sRect = sourceEl.getBoundingClientRect();
             const tRect = targetEl.getBoundingClientRect();
+            if ((sRect.width === 0 && sRect.height === 0) || (tRect.width === 0 && tRect.height === 0)) {
+                resolve();
+                return;
+            }
             const startX = sRect.left + sRect.width / 2;
             const startY = sRect.top + sRect.height / 2;
             const endX = tRect.left + tRect.width / 2;
@@ -2847,10 +3589,14 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 
     function triggerComicBurst(act) {
         const fxLayer = document.getElementById('fx-layer');
-        const arena = document.getElementById('casino-arena');
-        arena.classList.remove('screen-shake');
-        void arena.offsetWidth;
-        arena.classList.add('screen-shake');
+        const shakeTarget = isMobileCompactMode()
+            ? document.getElementById('desktop-stage')
+            : document.getElementById('casino-arena');
+        if (shakeTarget) {
+            shakeTarget.classList.remove('screen-shake');
+            void shakeTarget.offsetWidth;
+            shakeTarget.classList.add('screen-shake');
+        }
 
         let label = `💥 ${act.nickname}：${act.hand_label}！！`;
         if (act.hand_type === 'straight_flush') label = `⚡ SUPER!! 同花順轟炸！！`;
@@ -2879,10 +3625,24 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             const b = document.getElementById(`bubble-${playerId}`);
             if (b) b.classList.remove('visible');
         }, duration);
+
+        // 手機版同步顯示於桌面舞台頂端動態台詞條（不遮牌、不推擠版面）
+        const strip = document.getElementById('mobile-speech-strip');
+        if (strip) {
+            const p = (latestServerState && latestServerState.players || []).find(x => x.id === playerId);
+            const avatarSvg = getHeroSvg(p ? p.avatar : 'superman');
+            const speaker = p ? p.nickname : '英雄';
+            strip.innerHTML = `<span class="mobile-speech-avatar">${avatarSvg}</span><span class="mobile-speech-text">${escapeHtml(speaker)}：${escapeHtml(text)}</span>`;
+            strip.classList.add('visible');
+            clearTimeout(mobileSpeechTimer);
+            mobileSpeechTimer = setTimeout(() => {
+                strip.classList.remove('visible');
+            }, duration);
+        }
     }
 
     // ==========================================
-    // 5. 四方英雄席位、桌面與手牌智慧渲染
+    // 5. 四方英雄席位、手機精簡對手列、桌面與手牌智慧渲染
     // ==========================================
     function renderSeats(state, highlightActorId = null, forcePassId = null) {
         const players = state.players || [];
@@ -2893,10 +3653,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 
         // 依相對座位擺放：下=自己, 左=+1, 上=+2, 右=+3
         const seatMapping = [
-            { slotId: 'seat-bottom', dirLabel: '⬇️ 本尊', offset: 0 },
-            { slotId: 'seat-left',   dirLabel: '⬅️ 左家', offset: 1 },
-            { slotId: 'seat-top',    dirLabel: '⬆️ 對家', offset: 2 },
-            { slotId: 'seat-right',  dirLabel: '➡️ 右家', offset: 3 },
+            { slotId: 'seat-bottom', dirLabel: '⬇️ 本尊', shortDir: '本尊', offset: 0 },
+            { slotId: 'seat-left',   dirLabel: '⬅️ 左家', shortDir: '左家', offset: 1 },
+            { slotId: 'seat-top',    dirLabel: '⬆️ 對家', shortDir: '對家', offset: 2 },
+            { slotId: 'seat-right',  dirLabel: '➡️ 右家', shortDir: '右家', offset: 3 },
         ];
 
         // 清除舊位置
@@ -2904,8 +3664,10 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             document.getElementById(m.slotId).innerHTML = '';
         });
 
+        const byRel = {};
         players.forEach((p, idx) => {
             const rel = (idx - myIdx + 4) % 4;
+            byRel[rel] = p;
             const mapInfo = seatMapping[rel] || seatMapping[0];
             const slotEl = document.getElementById(mapInfo.slotId);
 
@@ -2933,6 +3695,58 @@ EMBEDDED_HTML = """<!DOCTYPE html>
                 </div>
             `;
         });
+
+        // 手機版：渲染 3 位對手極簡膠囊（只顯示打牌必知的名稱、剩餘張數、輪到誰、PASS、拉警報）
+        const oppBar = document.getElementById('mobile-opponents-bar');
+        if (oppBar) {
+            oppBar.innerHTML = [1, 2, 3].map(rel => {
+                const p = byRel[rel];
+                const mapInfo = seatMapping[rel];
+                if (!p) {
+                    return `<div class="mobile-opp-pill empty-slot" onclick="openOpponentsModal()"><span>${mapInfo.shortDir} 空位</span></div>`;
+                }
+                const isActing = highlightActorId ? (p.id === highlightActorId) : p.is_current;
+                const showPass = (forcePassId === p.id) || (!highlightActorId && p.last_action === 'pass');
+                const isDanger = state.status === 'playing' && p.hand_count > 0 && p.hand_count <= 2;
+                const countLabel = state.status === 'waiting'
+                    ? '⏳'
+                    : (isDanger ? `🚨${p.hand_count}` : `${p.hand_count}`);
+
+                return `
+                    <div id="mobile-opp-${p.id}" class="mobile-opp-pill ${isActing ? 'current-turn' : ''} ${showPass ? 'passed' : ''}" onclick="openOpponentsModal()" title="點擊查看完整戰績">
+                        ${showPass ? '<span class="mobile-opp-pass-badge">PASS</span>' : ''}
+                        <div class="mobile-opp-avatar">${getHeroSvg(p.avatar)}</div>
+                        <div class="mobile-opp-info">
+                            <div class="mobile-opp-name">${escapeHtml(p.nickname)}</div>
+                            <div class="mobile-opp-sub">${isActing ? '⚡出牌中' : mapInfo.shortDir}</div>
+                        </div>
+                        <div class="mobile-opp-count ${isDanger ? 'danger-siren' : ''}">${countLabel}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 手機版：渲染本尊整合精簡狀態條（頭像、暱稱、剩餘張數、積分/勝場）
+        const myStatusEl = document.getElementById('mobile-my-status');
+        const me = byRel[0];
+        if (myStatusEl && me) {
+            const isMyTurn = highlightActorId ? (me.id === highlightActorId) : me.is_current;
+            const isDanger = state.status === 'playing' && me.hand_count > 0 && me.hand_count <= 2;
+            const scoreStr = me.score >= 0 ? `+${me.score}` : `${me.score}`;
+            myStatusEl.className = `mobile-my-status ${isMyTurn ? 'my-turn' : ''}`;
+            myStatusEl.innerHTML = `
+                <div class="mobile-my-left">
+                    <div class="mobile-my-avatar">${getHeroSvg(me.avatar)}</div>
+                    <div class="mobile-my-name">${escapeHtml(me.nickname)}</div>
+                </div>
+                <div class="mobile-my-metrics">
+                    <span class="mobile-my-cards-pill ${isDanger ? 'danger-siren' : ''}">
+                        ${state.status === 'waiting' ? '⏳ 等待中' : (isDanger ? `🚨 剩 ${me.hand_count} 張` : `🂠 ${me.hand_count} 張`)}
+                    </span>
+                    <span class="mobile-my-score">分 ${scoreStr} · ${me.wins}勝</span>
+                </div>
+            `;
+        }
     }
 
     function renderDesktopActionSnapshot(act) {
@@ -3077,27 +3891,42 @@ EMBEDDED_HTML = """<!DOCTYPE html>
     }
 
     function updateControlsAndLogs(state) {
+        const gamePanel = document.getElementById('game-panel');
+        if (gamePanel) gamePanel.dataset.status = state.status || 'waiting';
+
         const statusText = state.status === 'waiting' ? '等待開戰' : state.status === 'playing' ? `第 ${state.round_number} 局對戰中` : `第 ${state.round_number} 局已結束`;
         document.getElementById('room-info-text').innerText = `房號: ${state.room_id} ｜ ${statusText}`;
 
         const turnBanner = document.getElementById('turn-banner-text');
+        const mobileTurnPill = document.getElementById('mobile-turn-pill');
+        let turnMsg = '';
+        let turnColor = '#86efac';
+        let isMyTurnHighlight = false;
+
         if (state.status === 'playing') {
             if (state.is_my_turn) {
-                turnBanner.style.color = '#fde047';
-                turnBanner.innerText = state.is_free_lead
+                turnColor = '#fde047';
+                isMyTurnHighlight = true;
+                turnMsg = state.is_free_lead
                     ? (state.is_first_turn ? '⚡ 輪到你開局！（請出含 ♣3 的牌型）' : '⚡ 輪到你自由出牌！')
                     : '⚡ 輪到你壓牌或過牌！';
             } else {
                 const curr = (state.players || [])[state.current_turn_index];
-                turnBanner.style.color = '#93c5fd';
-                turnBanner.innerText = `⏳ 等待 ${curr ? curr.nickname : '對手'} 出牌...`;
+                turnColor = '#93c5fd';
+                turnMsg = `⏳ 等待 ${curr ? curr.nickname : '對手'} 出牌...`;
             }
         } else if (state.status === 'finished') {
-            turnBanner.style.color = '#fde047';
-            turnBanner.innerText = `🏆 贏家：${state.winner || ''}`;
+            turnColor = '#fde047';
+            turnMsg = `🏆 贏家：${state.winner || ''}`;
         } else {
-            turnBanner.style.color = '#86efac';
-            turnBanner.innerText = state.is_host ? '請點選下方「開始遊戲」' : '等待房主開始遊戲...';
+            turnColor = '#86efac';
+            turnMsg = state.is_host ? '請點選下方「開始遊戲」' : '等待房主開始遊戲...';
+        }
+        turnBanner.style.color = turnColor;
+        turnBanner.innerText = turnMsg;
+        if (mobileTurnPill) {
+            mobileTurnPill.innerText = turnMsg;
+            mobileTurnPill.classList.toggle('my-turn', isMyTurnHighlight);
         }
 
         const btnStart = document.getElementById('btn-start');
@@ -3139,6 +3968,11 @@ EMBEDDED_HTML = """<!DOCTYPE html>
             logBox._lastHtml = newLogHtml;
             if (wasAtBottom) logBox.scrollTop = logBox.scrollHeight;
         }
+
+        const oppModal = document.getElementById('opponents-modal-backdrop');
+        if (oppModal && oppModal.classList.contains('open')) {
+            renderOpponentsModalContent(state);
+        }
     }
 
     function checkRoundSummaryModal(state) {
@@ -3174,6 +4008,56 @@ EMBEDDED_HTML = """<!DOCTYPE html>
 
     function closeSummaryModal() {
         document.getElementById('summary-modal-backdrop').classList.remove('open');
+    }
+
+    function renderOpponentsModalContent(state) {
+        const listEl = document.getElementById('opponents-modal-list');
+        if (!listEl || !state) return;
+        const players = state.players || [];
+        let myIdx = players.findIndex(p => p.id === currentPlayerId);
+        if (myIdx < 0) myIdx = 0;
+        const dirLabels = ['⬇️ 本尊', '⬅️ 左家', '⬆️ 對家', '➡️ 右家'];
+
+        listEl.innerHTML = players.map((p, idx) => {
+            const rel = (idx - myIdx + 4) % 4;
+            const isDanger = state.status === 'playing' && p.hand_count > 0 && p.hand_count <= 2;
+            const scoreStr = p.score >= 0 ? `+${p.score}` : `${p.score}`;
+            const statusTag = p.is_current
+                ? '⚡ 出牌中'
+                : (p.last_action === 'pass' ? '💨 PASS' : (state.status === 'waiting' ? '⏳ 等待中' : '待機'));
+            return `
+                <div class="summary-row ${p.is_current ? 'winner-row' : ''}">
+                    <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                        <div style="width:36px; height:36px; border-radius:50%; overflow:hidden; border:1.5px solid #fde047; flex-shrink:0;">
+                            ${getHeroSvg(p.avatar)}
+                        </div>
+                        <div style="min-width:0;">
+                            <div style="font-weight:900; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                ${dirLabels[rel]} · ${escapeHtml(p.nickname)}
+                            </div>
+                            <div style="font-size:0.74rem; color:#fbbf24;">${escapeHtml(p.hero_title || '')} · 積分 ${scoreStr} (${p.wins}勝)</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right; flex-shrink:0;">
+                        <div style="font-weight:900; font-size:0.86rem; color:${isDanger ? '#f87171' : '#fde047'};">
+                            ${state.status === 'waiting' ? '⏳' : (isDanger ? `🚨 剩 ${p.hand_count} 張` : `🂠 ${p.hand_count} 張`)}
+                        </div>
+                        <div style="font-size:0.7rem; color:#94a3b8;">${statusTag}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openOpponentsModal() {
+        if (!latestServerState) return;
+        renderOpponentsModalContent(latestServerState);
+        document.getElementById('opponents-modal-backdrop').classList.add('open');
+    }
+
+    function closeOpponentsModal() {
+        const el = document.getElementById('opponents-modal-backdrop');
+        if (el) el.classList.remove('open');
     }
 
     function renderCardHtml(cardStr, isSelected = false, onclickAttr = '') {

@@ -13,6 +13,7 @@
 ## Deploy to Render (Free Tier)
 1. Connect this repository on [Render](https://render.com) -> **New + -> Blueprint**.
 2. Render automatically reads `render.yaml` and `Dockerfile` (Free plan, no credit card required).
+3. **PR Preview 預覽上線流程**：`render.yaml` 已啟用服務層級的 `previews.generation: automatic`。每次修改可先開新分支並建立 GitHub Pull Request，Render 會自動建立獨立預覽網址（可在 PR 頁面點 **View deployment** 開啟確認），確認無誤後再 Merge 至 `main` 正式上線。
 
 ## Run Locally
 ```bash

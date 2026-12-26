@@ -4,6 +4,8 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
+    previews:
+      generation: automatic
     envVars:
       - key: PORT
         value: "8768"
